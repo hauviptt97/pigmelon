@@ -30,7 +30,7 @@ function pick(a) { // a tap takes a friend along or leaves it at home; the one t
 }
 const off = () => { $('#card').hidden = true; now.redo = null; };
 function act(k, d) {
-  if (k === 'mate') pick(+d.k); else if (k === 'ride') { off(); ride(() => BASKET.begin(at, crew)); } else if (k === 'how') { off(); infoCard(needId(TRIP.stop(at))); } else if (k === 'map') { off(); if (tab === 'trip') hud(); else openTab('trip'); }
+  if (k === 'mate') pick(+d.k); else if (k === 'ride') { off(); ride(() => BASKET.begin(at, crew)); } else if (k === 'how') { const id = needId(TRIP.stop(at)); off(); if (tab === 'play') openTab(SIM.pure(id) ? null : 'mix'); infoCard(id); } else if (k === 'map') { off(); if (tab === 'trip') hud(); else openTab('trip'); }
   else if (k === 'onward') { off(); rest(() => { const L = TRIP.next(g); if (L < 0) return openTab('trip'); if (!TRIP.open(g, at + 1) || TRIP.star(g, at + 1)) card(L); else card(at + 1); }); } else if (k === 'redo') { off(); rest(() => card(at)); } else if (k === 'five') video(p => { if (p && BASKET.five()) off(); });
 }
 
