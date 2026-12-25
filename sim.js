@@ -7,7 +7,7 @@ const plant = id => id >> 3, animal = id => id & 7, make = (p, a) => p * 8 + a, 
 const PAY = [12, 24, 50, 105, 250, 600, 1500, 3800], PRICE = [20, 60, 600, 14000, 200000, 2.2e6, 2e7, 1.6e8], GROW = [10, 25, 150, 1500, 5400, 10800, 21600, 36000]; // coins a minute, coins, seconds
 const OPEN = [0, 1, 3, 7, 13, 21, 31, 43]; // creatures in the album before seed k is sold
 const PLOTS = [0, 0, 0, 500, 9000, 120000, 1.2e6, 1e7, 8e7], STARS = [1, 3, 7, 15, 30], BONUS = [1, 1.6, 2.4, 3.6, 5.5]; // how many of a kind for each star and what a star is worth
-const LANDS = [{ k: 'clover', at: 0 }, { k: 'beach', at: 14 }, { k: 'snow', at: 30 }, { k: 'moon', at: 48 }], GOLD = .03, SURE = 45, AWAY = 8 * 3600; // a golden one now and then, never later than the 45th without
+const LANDS = [{ k: 'clover', at: 0 }, { k: 'beach', at: 14 }, { k: 'snow', at: 30 }, { k: 'moon', at: 48 }], EVERY = 20, AWAY = 8 * 3600; // every 20th plant is golden: a count, never a chance, because coins can be bought
 const pay0 = id => { const p = PAY[plant(id)], a = PAY[animal(id)]; return pure(id) ? p : (p + a) * .8; }, grow = id => Math.round(Math.sqrt(GROW[plant(id)] * GROW[animal(id)]) * (pure(id) ? 1 : 1.25)), fee = (x, y) => Math.round(Math.sqrt(PRICE[Math.max(plant(x), animal(x))] * PRICE[Math.max(plant(y), animal(y))]) * 2.5);
 function fresh() { return { v: 1, coins: 60, seen: {}, gold: {}, plots: [null, null, null], picks: 0, dry: 0, mixes: 0, last: 0, boost: 0, land: 0, orders: [], orderN: 0, seed: 7, day: '', streak: 0, gift: 0, tasks: [], count: { pick: 0, mix: 0, water: 0, order: 0, gold: 0, join: 0, run: 0 }, best: 0, magic: 0, made: 0, rare: 0 }; }
 const rnd = g => { g.seed = (g.seed * 16807 + 11) % 2147483647; return g.seed / 2147483647; };
@@ -16,12 +16,13 @@ const landsOpen = g => LANDS.filter(l => found(g) >= l.at).length, lift = g => 1
 const worth = (g, id) => g.seen[id] ? pay0(id) * BONUS[stars(g, id) - 1] * (g.gold[id] ? 3 : 1) : 0, income = g => { let s = 0; for (const id in g.seen) s += worth(g, +id); return s * lift(g); }; // coins a minute
 const onSale = (g, k) => found(g) >= OPEN[k], left = (p, now) => p ? Math.max(0, p.t + p.dur * 1000 - now) / 1000 : 0, ripe = (p, now) => !!p && left(p, now) <= 0, free = g => g.plots.indexOf(null);
 function sow(g, i, id, now) { // the seed decides at once whether it will be golden, so closing the game changes nothing
-  g.dry++; const gold = !g.gold[id] && (rnd(g) < GOLD || g.dry >= SURE); if (gold) g.dry = 0; const first = g.picks < 2 && pure(id); g.plots[i] = { id, gold: gold ? 1 : 0, t: now, dur: first ? 6 + g.picks * 4 : grow(id), wet: 0 }; return g.plots[i];
+  g.dry++; const gold = !g.gold[id] && g.dry >= EVERY; if (gold) g.dry = 0; const first = g.picks < 2 && pure(id); g.plots[i] = { id, gold: gold ? 1 : 0, t: now, dur: first ? 6 + g.picks * 4 : grow(id), wet: 0 }; return g.plots[i];
 }
 function buy(g, k, now, i = free(g)) { if (i < 0 || g.plots[i] || !onSale(g, k) || g.coins < PRICE[k]) return null; g.coins -= PRICE[k]; return sow(g, i, make(k, k), now); }
+const toGold = g => Math.max(1, EVERY - g.dry), child = (x, y) => make(plant(x), animal(y)); // plants until the next golden one; what x on the left and y on the right will give
 const kids = (x, y) => { const a = make(plant(x), animal(y)), b = make(plant(y), animal(x)); return a === b ? [a] : [a, b]; }, canMix = (g, x, y) => x !== y && g.seen[x] && g.seen[y] && plant(x) !== plant(y) && animal(x) !== animal(y);
-function mix(g, x, y, now, i = free(g), gift = false) { // of the two possible children one that is still missing comes first, four times out of five
-  if (i < 0 || g.plots[i] || !canMix(g, x, y) || !gift && g.coins < fee(x, y)) return null; if (!gift) g.coins -= fee(x, y); const [a, b] = kids(x, y), na = !g.seen[a] && !growing(g, a), nb = !g.seen[b] && !growing(g, b), q = rnd(g); g.mixes++; g.count.mix++; note(g, 'mix'); return sow(g, i, na === nb ? (q < .5 ? a : b) : (q < .8) === na ? a : b, now);
+function mix(g, x, y, now, i = free(g), gift = false) { // always child(x, y), the one the page has already shown
+  if (i < 0 || g.plots[i] || !canMix(g, x, y) || !gift && g.coins < fee(x, y)) return null; if (!gift) g.coins -= fee(x, y); g.mixes++; g.count.mix++; note(g, 'mix'); return sow(g, i, child(x, y), now);
 }
 const growing = (g, id) => g.plots.some(p => p && p.id === id);
 const thirsty = (p, now) => !!p && !ripe(p, now) && p.wet < 2 && (!p.wet || left(p, now) <= p.dur * .5);
@@ -43,8 +44,8 @@ const JOBS = { pick: [6, 10], mix: [2, 4], water: [5, 8], order: [1, 2], join: [
 const chores = g => { const all = Object.keys(JOBS).filter(k => !g.tasks.some(t => t.k === k) && (k !== 'mix' && k !== 'order' && k !== 'join' || found(g) >= 3)); let n = 0; while (g.tasks.length < 3 && all.length) { const k = all.splice(Math.floor(rnd(g) * all.length), 1)[0], [a, b] = JOBS[k]; g.tasks.push({ k, n: 0, need: a + Math.floor(rnd(g) * (b - a + 1)), got: 0 }); n++; } return n > 0; }; // a beginner gets the third one as soon as there are friends to mix
 function daily(g, now) { const d = DAY(now); if (g.day === d) return chores(g); const y = DAY(now - 864e5); g.streak = g.day === y ? g.streak % 7 + 1 : 1; g.day = d; g.gift = 0; g.tasks = []; chores(g); return true; }
 const note = (g, k) => { for (const t of g.tasks) if (t.k === k && t.n < t.need) t.n++; }, prize = g => Math.round(Math.max(80, income(g) * 12)), claimJob = (g, i) => { const t = g.tasks[i]; if (!t || t.got || t.n < t.need) return 0; t.got = 1; const n = prize(g); g.coins += n; return n; }, gift = g => Math.round(Math.max(100, income(g) * 10) * (1 + g.streak * .25)), claimGift = (g, twice) => { if (g.gift) return 0; g.gift = 1; const n = gift(g) * (twice ? 2 : 1); g.coins += n; return n; };
-// a pair whose child is still missing: the cheapest one
-function pair(g) { const own = Object.keys(g.seen).map(Number); let best = null, low = Infinity; for (const x of own) for (const y of own) if (x < y && canMix(g, x, y) && fee(x, y) < low && kids(x, y).some(c => !g.seen[c] && !growing(g, c))) { best = [x, y]; low = fee(x, y); } return best; }
+// a pair whose child is still missing, in the order that gives it: the cheapest one
+function pair(g) { const own = Object.keys(g.seen).map(Number); let best = null, low = Infinity; for (const x of own) for (const y of own) if (canMix(g, x, y) && fee(x, y) < low && !g.seen[child(x, y)] && !growing(g, child(x, y))) { best = [x, y]; low = fee(x, y); } return best; }
 // a saved game: anything odd is dropped piece by piece
 function read(o, now) {
   const g = fresh(); if (!o || typeof o !== 'object') return g; const n = (v, d, a, b) => typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d, w = (...q) => Math.floor(n(...q)), id = v => Number.isInteger(v) && v >= 0 && v < ALL, obj = v => v && typeof v === 'object' ? v : {}, list = v => Array.isArray(v) ? v : [];
@@ -54,6 +55,6 @@ function read(o, now) {
   g.magic = w(o.magic, 0, 0, 9); for (const k in g.count) g.count[k] = w(obj(o.count)[k], 0, 0, 1e9); g.orders = list(o.orders).filter(q => q && id(q.id)).slice(0, 3).map(q => ({ id: q.id, who: w(q.who, 0, 0, 5), need: w(q.need, 1, 1, 9), n: w(q.n, 0, 0, 9), pay: n(q.pay, 60, 0, 1e15) })); g.tasks = list(o.tasks).filter(t => t && Object.hasOwn(JOBS, t.k)).slice(0, 3).map(t => ({ k: t.k, n: w(t.n, 0, 0, 999), need: w(t.need, 1, 1, 999), got: t.got ? 1 : 0 }));
   if (!found(g) && !g.plots.some(Boolean) && g.coins < PRICE[0]) g.coins = 60; return g;
 }
-return { PLANTS, ANIMALS, N, ALL, PAY, PRICE, GROW, OPEN, PLOTS, STARS, BONUS, LANDS, AWAY, plant, animal, make, pure, pay0, grow, fee, fresh, rnd, found, golds, stars, next, landsOpen, lift, worth, income, onSale, left, ripe, free, buy, kids, canMix, mix, growing, thirsty, water, pair, read, pick, dig, plotPrice, earn, back, cheer, hurry, orders, serve, pays, daily, prize, claimJob, gift, claimGift };
+return { PLANTS, ANIMALS, N, ALL, PAY, PRICE, GROW, OPEN, PLOTS, STARS, BONUS, LANDS, AWAY, plant, animal, make, pure, pay0, grow, fee, fresh, rnd, found, golds, stars, next, landsOpen, lift, worth, income, onSale, left, ripe, free, buy, kids, child, toGold, canMix, mix, growing, thirsty, water, pair, read, pick, dig, plotPrice, earn, back, cheer, hurry, orders, serve, pays, daily, prize, claimJob, gift, claimGift };
 })();
 if (typeof module !== 'undefined') module.exports = SIM;
