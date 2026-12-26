@@ -34,5 +34,5 @@ const PLACE = {
   clover: { low: '#62b244', panel: ['#93d660', '#5fae40'], rim: 'rgba(225,255,170,.65)', tuft: ['rgba(50,120,36,.5)', 'rgba(196,244,126,.7)'], sky: '#5fc0ff' }, beach: { low: '#ecc678', panel: ['#fbe6ae', '#e8bf72'], rim: 'rgba(255,252,226,.8)', dot: ['rgba(190,132,72,.4)', 'rgba(255,255,255,.7)'], sky: '#38b4f4' },
   snow: { low: '#cfe3f5', panel: ['#f4faff', '#c3dcf2'], rim: 'rgba(255,255,255,.95)', dot: ['rgba(140,184,228,.5)', '#fff'], sky: '#6fb0ee' }, moon: { low: '#6c5dac', panel: ['#9584d2', '#6353a2'], rim: 'rgba(226,212,255,.6)', dot: ['rgba(58,42,116,.4)', 'rgba(255,240,176,.8)'], sky: '#241c58' },
 };
-return { TAU, INK, sheets, load, onload: f => hooks.push(f), cut, put, url, fresh, BLANK, PLACE, get used() { return used; } };
+return { TAU, INK, sheets, load, onload: f => hooks.push(f), cut, still, put, url, fresh, BLANK, PLACE, get used() { return used; } };
 })();
