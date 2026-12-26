@@ -22,7 +22,7 @@ const TOUR = (() => {
       { k: 'u_mates', at: '#card .mates, #card .half > .skill', open: true },
       { k: 'u_ride', at: '#card [data-do=ride]', skip: () => !$('#card [data-do=ride]'), done: () => tab === 'play' }] },
     drop: { here: inCrate, steps: [ // the first two drops are practice and cost nothing on the trip
-      { k: 'u_drop', at: crate, sway: true, can: () => run()?.n === 0, set: does => { fresh = does; joins = g.count.join; if (does) { const r = run(); r.cur = r.next = 0; r.line = [1]; } }, hand: () => css(B().X(50), B().Y(12), 0, 0), done: () => run()?.n > 0 },
+      { k: () => matchMedia('(pointer: coarse)').matches ? 'u_drop' : 'u_droppc', at: crate, sway: true, can: () => run()?.n === 0, set: does => { fresh = does; joins = g.count.join; if (does) { const r = run(); r.cur = r.next = 0; r.line = [1]; } }, hand: () => css(B().X(50), B().Y(12), 0, 0), done: () => run()?.n > 0 },
       { k: does => does ? 'u_twin' : 'tJoin', at: crate, wait: .6, can: () => fresh && g.count.join === joins, hand: () => { const b = run().b.find(b => !b.lock); return css(B().X(b ? b.x : 50), B().Y(12), 0, 0); }, done: () => { const r = run(); if (g.count.join > joins) return true; if (r && r.wait <= 0 && r.b.length && !r.b.some(b => b.k === r.cur && !b.lock)) r.cur = r.b.find(b => !b.lock)?.k ?? 0; return false; } },
       { k: 'u_line', at: () => null, pic: line, wait: .9 }] },
     stop: { here: onTrip, steps: [
