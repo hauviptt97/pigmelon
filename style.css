@@ -1,5 +1,6 @@
 @font-face { font-family: Fredoka; src: url(fonts/fredoka-latin.woff2) format('woff2'); font-weight: 400 700; font-display: block; }
-:root { --ink: #4a2333; --cream: #fff8e8; --tan: #f6dfb6; --soft: #87606a; --go: #ff7a5c; --green: #7ed36a; --film: #8a63ff; --red: #f0565c; --gold: #ffd84f; --u: clamp(11px, min(4.1vw, 2.35vh), 24px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); }
+:root { --vh: 1vh; --vm: 1vmin; } @supports (height: 1dvh) { :root { --vh: 1dvh; --vm: 1dvmin; } } /* a phone browser counts 1vh with its address bar hidden, so 100vh runs off the screen */
+:root { --ink: #4a2333; --cream: #fff8e8; --tan: #f6dfb6; --soft: #87606a; --go: #ff7a5c; --green: #7ed36a; --film: #8a63ff; --red: #f0565c; --gold: #ffd84f; --u: clamp(11px, min(4.1vw, calc(2.35 * var(--vh))), 24px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; background: #62b244; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -97,7 +98,7 @@ button:disabled { cursor: default; } button:focus-visible { outline: .2em solid 
 
 /* wide screens: the garden on the left, the beds and the seeds on the right */
 @media (min-aspect-ratio: 1/1) {
-  :root { --u: clamp(11px, min(2vw, 3.9vh), 24px); }
+  :root { --u: clamp(11px, min(2vw, calc(3.9 * var(--vh))), 24px); }
   #dock { display: contents; } #seeds { position: fixed; left: calc(50% + .4em); right: calc(.5em + var(--r)); bottom: calc(.6em + var(--b)); grid-auto-columns: minmax(0, 4.4em); } #tabs { position: fixed; left: calc(.5em + var(--l)); bottom: calc(.6em + var(--b)); width: calc(50% - 1em - var(--l)); max-width: 26em; }
   .playing #tip { top: calc(8em + var(--t)); bottom: auto !important; } .playing #patch { position: fixed; left: calc(.5em + var(--l)); bottom: calc(4.7em + var(--b)); width: calc(50% - 1em - var(--l)); justify-content: start; } .playing #patch.many { grid-template-columns: repeat(var(--half), minmax(0, 4.6em)); } .playing #score { right: 50%; top: calc(3.7em + var(--t)); justify-content: start; gap: 1.2em; }
   #sheet { left: 50%; top: calc(3.6em + var(--t)); bottom: calc(.6em + var(--b)); margin: 0; max-width: none; } #tip, #sheet:not([hidden]) ~ #tip { left: 25%; bottom: calc(4.6em + var(--b)); max-width: 46vw; } #side { right: auto; left: calc(.5em + var(--l)); } .box:has(.prep) { width: min(42em, 100%); padding: .8em 1em 1em; } .prep { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); align-items: center; gap: 1em; } #quest { left: calc(4em + var(--l)); max-width: min(17em, 34vw); }
