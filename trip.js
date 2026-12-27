@@ -30,15 +30,18 @@ const open = (g, L) => { let n = 0; for (let i = 0; i < L; i++) if (!star(g, i) 
 const might = (g, id) => S.plant(id) + 1.5 * Math.max(0, S.stars(g, id) - 1) + (g.gold[id] ? 3 : 0), wait = (g, id) => Math.max(2, Math.round(BASE[S.animal(id)] * (1 - Math.min(16, might(g, id)) / 16 * .6)));
 const own = g => Object.keys(g.seen).map(Number), best = (g, a, need) => { if (need?.id !== undefined && S.animal(need.id) === a && g.seen[need.id]) return need.id; let b = -1, m = -1; for (const id of own(g)) if (S.animal(id) === a && might(g, id) > m) { m = might(g, id); b = id; } return b; };
 const must = need => !need ? -1 : need.id !== undefined ? S.animal(need.id) : need.a, ready = (g, need) => !need || (need.id !== undefined ? !!g.seen[need.id] : best(g, need.a) >= 0);
-// whoever is needed goes first, then the ones from last time, then the best of the rest
-function team(g, L) { const q = stop(L), out = [], add = a => { if (out.length < HELD && a >= 0 && !out.includes(a) && best(g, a, q.need) >= 0) out.push(a); }; if (ready(g, q.need)) add(must(q.need)); g.team.forEach(add); if (q.free) add(6); for (const a of [7, 5, 4, 3, 2, 0, 1, 6]) add(a); return out; }
+// whoever is needed goes first, then the ones the player took on the try before (same stop only), then the best for this stop. The team of another stop is no guide: with the wrong three some stops cannot be won
+function team(g, L, last = []) { const q = stop(L), out = [], add = a => { if (out.length < HELD && a >= 0 && !out.includes(a) && best(g, a, q.need) >= 0) out.push(a); }; if (ready(g, q.need)) add(must(q.need)); last.forEach(add); if (q.free) add(6); for (const a of [7, 5, 4, 3, 2, 0, 1, 6]) add(a); return out; }
+
+// who loses the same stop again and again gets a few more drops: three for every try after the second, twelve at most. They do not count for the stars
+const extra = (g, L) => g.fail && g.fail[0] === L ? Math.min(12, Math.max(0, g.fail[1] - 1) * 3) : 0, lose = (g, t) => { if (t.lost) return; t.lost = 1; g.fail = [t.L, g.fail && g.fail[0] === t.L ? Math.min(99, g.fail[1] + 1) : 1]; };
 
 // ---------- one try ----------
 function begin(g, L, animals, rnd = Math.random) {
   const q = stop(L), s = D.fresh(rnd); if (q.G) s.G = q.G; for (const [k, x, y, lock] of q.bubbles) D.ball(s, k, x, y, { lock }); for (const [k, x, y] of q.mess) D.ball(s, k, x, y, { age: .1 }); const ids = animals.map(a => best(g, a, q.need)).filter(id => id >= 0);
-  return { L, q, s, left: q.drops, made: q.want.map(() => 0), free: 0, ids, need: ids.map(id => wait(g, id)), load: ids.map(id => Math.floor(wait(g, id) * .4)), more: 0, end: '', still: 0 };
+  const plus = extra(g, L); return { L, q, s, left: q.drops + plus, plus, made: q.want.map(() => 0), free: 0, ids, need: ids.map(id => wait(g, id)), load: ids.map(id => Math.floor(wait(g, id) * .4)), more: 0, end: '', still: 0 };
 }
-const reached = t => t.free >= t.q.free && t.q.want.every(([, n], i) => t.made[i] >= n), rank = t => t.left >= t.q.three ? 3 : t.left >= t.q.two ? 2 : 1;
+const reached = t => t.free >= t.q.free && t.q.want.every(([, n], i) => t.made[i] >= n), rank = t => { const n = t.left - (t.plus || 0); return n >= t.q.three ? 3 : n >= t.q.two ? 2 : 1; };
 function drop(t, x, rnd) { if (t.end || t.left <= 0) return null; const b = D.drop(t.s, x, rnd); if (b) { t.left--; t.still = 0; } return b; }
 function made(t, k) { t.q.want.forEach(([w], i) => { if (w === k) t.made[i]++; }); }
 function watch(t, out) { // what the crate says, counted
@@ -67,13 +70,13 @@ function use(t, i, out = []) {
 }
 const more = t => { if (t.more || t.end !== 'out') return false; t.more = 1; t.left += 5; t.end = ''; t.still = 0; return true; }, room = t => { if (t.more || t.end !== 'full') return []; t.more = 1; t.end = ''; t.left = Math.max(t.left, 5); return D.rescue(t.s); };
 function finish(g, t) { // stars, coins and what has been put up again
-  const L = t.L, was = star(g, L), n = rank(t), inc = S.income(g), first = !was; g.trip[L] = Math.max(was, n); const pay = Math.round(first ? Math.max(40 + 20 * L, inc * 8) : Math.max(5, inc * 2 * Math.max(0, n - was))); g.coins += pay; g.team = t.ids.map(S.animal); S.note(g, 'stop'); if (first && t.q.build) g.magic = Math.min(9, g.magic + 1); return { n, was, first, pay, build: first ? t.q.build : null, all: first && done(g) === ALL };
+  const L = t.L, was = star(g, L), n = rank(t), inc = S.income(g), first = !was; g.trip[L] = Math.max(was, n); const pay = Math.round(first ? Math.max(40 + 20 * L, inc * 8) : Math.max(5, inc * 2 * Math.max(0, n - was))); g.coins += pay; g.team = t.ids.map(S.animal); S.note(g, 'stop'); if (g.fail && g.fail[0] === L) g.fail = null; if (first && t.q.build) g.magic = Math.min(9, g.magic + 1); return { n, was, first, pay, build: first ? t.q.build : null, all: first && done(g) === ALL };
 }
-const pack = t => ({ L: t.L, s: D.pack(t.s), left: t.left, made: t.made, free: t.free, ids: t.ids, load: t.load, more: t.more });
+const pack = t => ({ L: t.L, s: D.pack(t.s), left: t.left, made: t.made, free: t.free, ids: t.ids, load: t.load, more: t.more, plus: t.plus || 0 });
 function read(o, g) { // a try that was left half way
   const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b; if (!o || typeof o !== 'object' || !int(o.L, 0, ALL - 1) || !open(g, o.L) || !int(o.left, 0, 200) || !Array.isArray(o.ids) || !Array.isArray(o.load) || !Array.isArray(o.made)) return null; const s = D.read(o.s), q = stop(o.L); if (!s) return null; if (q.G) s.G = q.G; const ids = o.ids.filter(id => int(id, 0, 63) && g.seen[id]).slice(0, HELD), need = ids.map(id => wait(g, id));
-  return { L: o.L, q, s, left: o.left, made: q.want.map((_, i) => int(o.made[i], 0, 99) ? o.made[i] : 0), free: Math.max(0, q.free - s.b.filter(b => b.lock).length), ids, need, load: ids.map((_, i) => int(o.load[i], 0, 99) ? Math.min(need[i], o.load[i]) : 0), more: o.more ? 1 : 0, end: '', still: 0 };
+  return { L: o.L, q, s, left: o.left, made: q.want.map((_, i) => int(o.made[i], 0, 99) ? o.made[i] : 0), free: Math.max(0, q.free - s.b.filter(b => b.lock).length), ids, need, load: ids.map((_, i) => int(o.load[i], 0, 99) ? Math.min(need[i], o.load[i]) : 0), more: o.more ? 1 : 0, plus: int(o.plus, 0, 12) ? o.plus : 0, end: '', still: 0 };
 }
-return { LANDS, EACH, ALL, BUILD, POWER, BASE, HELD, LIST, DROPS, land, build, stop, star, stars, done, next, built, open, might, wait, best, must, ready, team, begin, drop, step, able, use, more, room, reached, rank, finish, pack, read };
+return { LANDS, EACH, ALL, BUILD, POWER, BASE, HELD, LIST, DROPS, land, build, stop, star, stars, done, next, built, open, might, wait, best, must, ready, team, extra, lose, begin, drop, step, able, use, more, room, reached, rank, finish, pack, read };
 })();
 if (typeof module !== 'undefined') module.exports = TRIP;
