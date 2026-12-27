@@ -1,12 +1,12 @@
 // Pigmelon, what the guided tour teaches: the garden, the map, who comes along, the crate, bubbles, free play, mixing. How a step works stands in tour.js.
 'use strict';
 const TOUR = (() => {
-  const B = () => BASKET, run = () => BASKET.run, way = () => BASKET.way, clear = () => $('#card').hidden && !cards.length, prep = () => !$('#card').hidden && !!$('#card .prep'), css = (x, y, w, h) => [x / V.p, y / V.p, w / V.p, h / V.p], bedBox = i => { const [x, y] = bedAt(i), u = window.pigmelon.B; return css(x - u.cw * .5, y - u.ch * .735, u.cw, u.ch); }, seed = i => `#seeds [data-seed="${i}"]`, tabOf = k => `#tabs [data-tab=${k}]`, first = f => max(0, g.plots.findIndex(f));
+  const B = () => BASKET, run = () => BASKET.run, way = () => BASKET.way, clear = () => $('#card').hidden && !cards.length, prep = () => !$('#card').hidden && !!$('#card .prep'), css = (x, y, w, h) => [x / V.p, y / V.p, w / V.p, h / V.p], bedBox = i => { const [x, y] = bedAt(i), u = window.pigmelon.B; return css(x - u.cw * .5, y - u.ch * .735, u.cw, u.ch); }, beds = () => { const L = Array.from({ length: window.pigmelon.B.n }, (_, i) => bedBox(i)), x = Math.min(...L.map(b => b[0])), y = Math.min(...L.map(b => b[1])); return [x, y, max(...L.map(b => b[0] + b[2])) - x, max(...L.map(b => b[1] + b[3])) - y]; }, seed = i => `#seeds [data-seed="${i}"]`, tabOf = k => `#tabs [data-tab=${k}]`, first = f => max(0, g.plots.findIndex(f));
   const crate = () => { const c = B().C; return css(B().X(-9), c.top, 118 * c.s, B().Y(DROP.H + 8) - c.top); }, inCrate = () => tab === 'play' && clear() && !!run() && !run().over, onTrip = () => inCrate() && B().on && !way().end, ball = f => { const b = run().b.find(f); return b ? css(B().X(b.x - b.r), B().Y(b.y - b.r), b.r * 2 * B().C.s, b.r * 2 * B().C.s) : null; };
   let fresh = false, joins = 0, helps = 0, pick = -1; const line = () => `<div class="chain">${B().ids.map(id => mini(id)).join('<s></s>')}</div>`, tricks = () => `<div class="tricks">${way().ids.map(id => `<span>${mini(id)}<b>${powerOf(SIM.animal(id))}</b></span>`).join('')}</div>`;
-  return Tour({ T, mem: save.tour, keep: persist, busy: () => mode !== 'play' || dead, tap: () => { wake(); sfx.tap(); }, hand: () => icon('hand'), lessons: {
+  return Tour({ T, mem: save.tour, keep: persist, tongues: { all: () => Object.keys(LANG).map(k => [k, LANG[k].name]), now: () => save.lang, pick: k => { speak(k); persist(); } }, busy: () => mode !== 'play' || dead, tap: () => { wake(); sfx.tap(); }, hand: () => icon('hand'), lessons: {
     garden: { here: () => !tab && clear(), gone: () => g.picks > 1, steps: [
-      { k: 'u_hi' },
+      { k: 'u_hi', at: beds },
       { k: 'tPlant', at: seed(0), can: () => !g.picks, done: () => g.plots.some(Boolean) || g.picks > 0 },
       { k: 'tWater', at: () => bedBox(first(Boolean)), can: () => !g.picks, done: () => g.picks > 0 || g.plots.some(p => p && (p.wet || SIM.ripe(p, Date.now()))) },
       { k: 'u_wait', at: () => bedBox(first(Boolean)), hand: false, skip: () => g.picks > 0, done: () => g.picks > 0 || g.plots.some(p => SIM.ripe(p, Date.now())) },
