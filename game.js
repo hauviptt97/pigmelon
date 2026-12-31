@@ -116,7 +116,7 @@ function stalk(x0, y0, x1, y1, u) { cx.lineCap = 'round'; for (const [w, c] of [
 function bed(i, t, at) {
   const [x, y] = bedAt(i), k = B.k, p = g.plots[i], dug = i < g.plots.length, w = shake[i] > 0 ? sin(shake[i] * 40) * 4 * V.p * shake[i] : 0; shade(x, y + 30 * k, 160 * k, .26); ART.put(cx, 'chung', 'soil', x + w, y + 34 * k, 92 * k, { a: dug ? 1 : .45 }); const h = 52 * k, label = (s, on, ww = 0) => { cx.font = FONT(38 * k); const l = max(ww, cx.measureText(s).width + 44 * k); pill(x, y + 56 * k, l, h, on); txt(s, x, y + 58 * k, 36 * k, on ? '#fff' : ART.INK, 1, on ? .26 : 0); };
   if (!dug) { const c = SIM.plotPrice(g), ok = g.coins >= c, s = fmt(c); cx.font = FONT(36 * k); const l = cx.measureText(s).width + 92 * k; ART.put(cx, 'icon', 'plus', x, y - 34 * k + (ok ? sin(t * 4) * 5 * k : 0), 3.9 * k, { a: ok ? 1 : .6 }); pill(x, y + 56 * k, l, h, ok); ART.put(cx, 'chung', 'coin', x - l / 2 + 34 * k, y + 78 * k, 21 * k); txt(s, x + 18 * k, y + 58 * k, 35 * k, ok ? '#fff' : ART.INK, 1, ok ? .26 : 0); return; }
-  if (!p) { ART.put(cx, 'icon', 'plus', x, y - 40 * k + sin(t * 3 + i) * 5 * k, 3.6 * k, { a: .95 }); return; }
+  if (!p) { if (i === want) glow(x, y - 40 * k, 150 * k, '#fff27aff'); ART.put(cx, 'icon', 'plus', x, y - 40 * k + sin(t * 3 + i) * 5 * k, (i === want ? 4.6 : 3.6) * k, { a: .95 }); return; }
   const left = SIM.left(p, at), q = 1 - left / p.dur, n = 'c' + p.id, hid = secret(p.id), dark = hid ? 'd' : p.gold ? 'g' : '';
   if (left > 0) {
     const sway = sin(t * 1.6 + i) * .03; if (q < .3) { const z = .55 + q * 1.5; ART.put(cx, 'chung', 'sprout', x, y - 6 * k, 92 * k * z, { rot: sway }); } else { const e = (q - .3) / .7, u = lerp(24, 56, e) * k, vx = x - 6 * k, fy = y + 4 * k - (1 - e) * 34 * k; shade(x + 26 * k, y + 2 * k, u, .22); ART.put(cx, 'chung', 'vine', vx, y - 6 * k, 100 * k); stalk(x + 17 * k, y - 203 * k, x + 27 * k, fy - u * 1.72, 100 * k); ART.put(cx, n, 's', x + 26 * k, fy, u, { look: dark, rot: sway }); if (p.gold && !hid) glow(x + 26 * k, fy - u, u * 2, '#ffe27aff', .5 + sin(t * 4) * .15); }
@@ -126,12 +126,12 @@ function bed(i, t, at) {
 }
 
 // ---------- doing things ----------
-const now = { redo: null, sets: false }, cards = []; let pair = [null, null], lit = 0;
-function sow(k) { const at = Date.now(), i = SIM.free(g); if (!SIM.onSale(g, k)) { sfx.no(); return tip(T('needFind', { n: SIM.OPEN[k] })); } if (i < 0) { sfx.no(); for (let j = 0; j < g.plots.length; j++) shake[j] = .5; return tip(T('noBed')); } if (g.coins < SIM.PRICE[k]) { sfx.no(); return tip(T('poor')); } SIM.buy(g, k, at, i); planted(i); }
+const now = { redo: null, sets: false }, cards = []; let pair = [null, null], lit = 0, want = -1; // want: the empty bed that was touched last, the next seed goes there
+function sow(k) { const at = Date.now(), i = g.plots[want] === null ? want : SIM.free(g); if (!SIM.onSale(g, k)) { sfx.no(); return tip(T('needFind', { n: SIM.OPEN[k] })); } if (i < 0) { sfx.no(); for (let j = 0; j < g.plots.length; j++) shake[j] = .5; return tip(T('noBed')); } if (g.coins < SIM.PRICE[k]) { sfx.no(); return tip(T('poor')); } SIM.buy(g, k, at, i); want = -1; planted(i); const [x, y] = bedAt(i); word('-' + fmt(SIM.PRICE[k]), x, y - 60 * B.k, 20); }
 function planted(i) { const [x, y] = bedAt(i); ART.load('c' + g.plots[i].id); sfx.plant(); burst(x, y - 10 * V.p, ['#8a5230', '#6a3c1e', '#8ed64e'], 14, 90, 3); persist(); hud(); }
 function tapBed(i) {
   const at = Date.now(), p = g.plots[i], [x, y] = bedAt(i); if (i === g.plots.length) { if (SIM.dig(g)) { sfx.dig(); B.n = bedsShown(); layout(); const [u, v] = bedAt(i); burst(u, v, ['#8a5230', '#c98d4e', '#ffe27a'], 24, 130, 3.4); tip(T('dig'), 2); persist(); hud(); } else { sfx.no(); shake[i] = .5; tip(T('poor')); } return; }
-  if (!p) { sfx.tap(); lit = 1.6; $('#seeds').classList.remove('lit'); void $('#seeds').offsetWidth; $('#seeds').classList.add('lit'); return tip(T('chooseSeed')); } if (SIM.ripe(p, at)) return harvest(i, at);
+  if (!p) { want = i; sfx.tap(); lit = 1.6; $('#seeds').classList.remove('lit'); void $('#seeds').offsetWidth; $('#seeds').classList.add('lit'); return tip(T('chooseSeed')); } if (SIM.ripe(p, at)) return harvest(i, at);
   const c = SIM.water(g, i, at); if (c) { sfx.water(); splash(i, c); } else { sfx.tap(); shake[i] = .35; }
 }
 function splash(i, c) { const [x, y] = bedAt(i); for (let j = 0; j < 16; j++) fx.bits.push({ x: x + (random() - .5) * 120 * B.k, y: y - (150 + random() * 70) * B.k, vx: 0, vy: 120 * V.p, g: 500 * V.p, r: (1.6 + random() * 1.6) * V.p, c: j % 2 ? '#7fd6ff' : '#d8f6ff', t: 0, life: .45 }); word('-' + clock(c), x, y - 60 * B.k, 16, '#9be8ff'); persist(); hud(); }
