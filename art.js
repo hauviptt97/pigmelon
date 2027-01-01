@@ -16,8 +16,9 @@ const dark = c => { const g = c.getContext('2d'); g.globalCompositeOperation = '
 const store = new Map(), ROOM = 12e6; let used = 0; const paper = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return [c, g]; };
 const FIX = typeof OffscreenCanvas === 'function' && !!OffscreenCanvas.prototype.transferToImageBitmap, still = c => { if (!FIX) return c; const o = new OffscreenCanvas(c.width, c.height); o.getContext('2d').drawImage(c, 0, 0); return o.transferToImageBitmap(); }; // a still picture stays on the graphics card, a canvas is copied there again and again
 const STEP = 1.14, size = u => Math.pow(STEP, Math.ceil(Math.log(u) / Math.log(STEP)));
+const pick = (n, k) => sheets[n] || (n === 'nho' && k < 8 ? sheets.nho0 : null); // nho0: only the first row of nho, so that a new player does not wait for all 64
 function cut(n, k, u, look = '') { // u: dots on the screen for one unit of the 3D world
-  const at = ATLAS[n]?.[k], img = sheets[n]; if (!at) return null; if (!img) { load(n); return null; } const s = Math.min(at[6], size(u)), id = `${n}|${k}|${s.toFixed(2)}|${look}`, old = store.get(id); if (old) { store.delete(id); store.set(id, old); return old; }
+  const at = ATLAS[n]?.[k], img = pick(n, k); if (!at) return null; if (!img) { load(n); return null; } const s = Math.min(at[6], size(u)), id = `${n}|${k}|${s.toFixed(2)}|${look}`, old = store.get(id); if (old) { store.delete(id); store.set(id, old); return old; }
   const z = s / at[6], [c, g] = paper(at[2] * z, at[3] * z); g.drawImage(img, at[0], at[1], at[2], at[3], 0, 0, c.width, c.height); if (look === 'g') gild(c); if (look === 'd') dark(c); const o = { c: still(c), x: at[4] * z, y: at[5] * z, s }; store.set(id, o); used += c.width * c.height; for (const [q, b] of store) { if (used <= ROOM || b === o) break; store.delete(q); used -= b.c.width * b.c.height; } return o;
 }
 const fresh = () => { store.clear(); used = 0; }; // the phone may throw the pictures away while the game sleeps
@@ -27,7 +28,7 @@ function put(g, n, k, x, y, u, o = {}) { // x, y and u in dots; sx, sy squash it
 
 // ---------- small pictures for buttons and lists ----------
 const urls = new Map(), BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-function url(n, k, look = '') { const id = `${n}|${k}|${look}`; let u = urls.get(id); if (u) return u; const at = ATLAS[n]?.[k], i = sheets[n]; if (!i || !at) { if (at) load(n); return BLANK; } const [c, g] = paper(at[2], at[3]); g.drawImage(i, at[0], at[1], at[2], at[3], 0, 0, at[2], at[3]); if (look === 'g') gild(c); urls.set(id, u = c.toDataURL()); return u; }
+function url(n, k, look = '') { const id = `${n}|${k}|${look}`; let u = urls.get(id); if (u) return u; const at = ATLAS[n]?.[k], i = pick(n, k); if (!i || !at) { if (at) load(n); return BLANK; } const [c, g] = paper(at[2], at[3]); g.drawImage(i, at[0], at[1], at[2], at[3], 0, 0, at[2], at[3]); if (look === 'g') gild(c); urls.set(id, u = c.toDataURL()); return u; }
 
 // ---------- what each place looks like behind the beds ----------
 const PLACE = {
